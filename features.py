@@ -1,24 +1,13 @@
 import glob
 import cv2
+import numpy as np
 import pandas as pd
-
-# مؤقت لحد ما preprocessing.py يخلص
-def preprocess(image):
-    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    _, mask = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    return gray, mask
-
+from edge_detection import get_contours
 
 def extract_features(image):
-    gray, mask = preprocess(image)
-    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-
     features = []
-    for c in contours:
+    for c in get_contours(image):
         area = cv2.contourArea(c)
-        if area <= 100:
-            continue
-
         perimeter = cv2.arcLength(c, True)
         hull = cv2.convexHull(c)
         solidity = area / cv2.contourArea(hull)
@@ -27,14 +16,21 @@ def extract_features(image):
         length = max(w, h)
         width = min(w, h)
 
-        features.append({
+        # Hu Moments: سبع أرقام بتوصف الشكل، واللوغاريتم عشان الأرقام صغيرة جدًا
+        hu = cv2.HuMoments(cv2.moments(c)).flatten()
+        hu = -np.sign(hu) * np.log10(np.abs(hu) + 1e-30)
+
+        row = {
             "area": area,
             "perimeter": perimeter,
             "length": length,
             "width": width,
             "aspect_ratio": length / width,
             "solidity": solidity,
-        })
+        }
+        for i, value in enumerate(hu, 1):
+            row[f"hu{i}"] = value
+        features.append(row)
 
     return features
 
@@ -45,7 +41,7 @@ if __name__ == "__main__":
 
     for label in labels:
         print("Processing:", label)
-        for path in glob.glob(f"Rice_Image_Dataset/{label}/*.jpg"):
+        for path in glob.glob(f"sample_data/{label}/*.jpg"):
             image = cv2.imread(path)
             for grain in extract_features(image):
                 grain["label"] = label

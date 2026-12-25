@@ -5,6 +5,7 @@ import pandas as pd
 import streamlit as st
 from features import extract_features
 from preprocessing import preprocess
+from edge_detection import detect_edges, get_contours
 
 saved = joblib.load("model.joblib")
 
@@ -24,10 +25,8 @@ if file:
 
     # نرقّم الحبوب بنفس ترتيب features.py
     _, mask = preprocess(image)
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
-    clean = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
-    contours, _ = cv2.findContours(clean, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    contours = [c for c in contours if cv2.contourArea(c) >= 100]
+    edges = detect_edges(mask)
+    contours = get_contours(image)
 
     result = image.copy()
     for number, contour in enumerate(contours, 1):
@@ -41,3 +40,4 @@ if file:
     st.table(pd.Series(names).value_counts())
     st.dataframe(pd.DataFrame({"grain": range(1, len(names) + 1), "type": names}))
     st.image(mask, caption="Mask")
+    st.image(edges, caption="Edges (Canny)")
